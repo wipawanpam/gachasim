@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>✨ Gacha Simulator</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════
+   DESIGN TOKENS
+═══════════════════════════════════════ */
+:root{
+  --bg:    #0d0b1e;
+  --bg2:   #13102a;
+  --bg3:   #1c1740;
+  --glass: rgba(28,23,64,.78);
+
+  --p3:#d8b4fe; --p4:#c084fc; --p5:#a855f7; --p6:#7c3aed;
+  --pink:#f472b6; --rose:#fb7185; --gold:#fbbf24; --goldd:#f59e0b;
+  --teal:#34d399; --sky:#38bdf8;
+
+  --text:#f5f0ff; --muted:#9d7ec9; --dim:#5b4a8a;
+  --border:rgba(192,132,252,.2); --borderh:rgba(192,132,252,.5);
+
+  --ssr-c:#fbbf24; --ssr-g:rgba(251,191,36,.6);
+  --sr-c: #f472b6; --sr-g: rgba(244,114,182,.5);
+  --r-c:  #38bdf8; --r-g:  rgba(56,189,248,.4);
+  --n-c:  #9d7ec9; --n-g:  rgba(157,126,201,.3);
+
+  --rd:18px; --rm:12px; --rs:8px;
+  --font-game:'Fredoka One',cursive;
+  --font-body:'Noto Sans Thai','Segoe UI',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:var(--font-body);min-height:100vh;overflow-x:hidden;
+}
+
+/* ─── Starfield ─── */
+#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+.blob{position:fixed;border-radius:50%;pointer-events:none;z-index:0;filter:blur(100px);
+  animation:blobMove var(--d,12s) ease-in-out infinite alternate}
+.b1{width:600px;height:600px;background:radial-gradient(circle,rgba(124,58,237,.22),transparent 70%);top:-180px;left:-180px;--d:15s}
+.b2{width:500px;height:500px;background:radial-gradient(circle,rgba(244,114,182,.16),transparent 70%);bottom:-140px;right:-140px;--d:12s}
+.b3{width:400px;height:400px;background:radial-gradient(circle,rgba(192,132,252,.13),transparent 70%);top:50%;left:50%;--d:18s}
+@keyframes blobMove{0%{transform:translate(0,0) scale(1)}100%{transform:translate(30px,20px) scale(1.1)}}
+
+/* ─── Floating deco stars (CSS only) ─── */
+.deco-star{
+  position:fixed;pointer-events:none;z-index:1;
+  font-size:var(--sz,1rem);
+  animation:starFloat var(--d,6s) ease-in-out infinite;
+  opacity:.35;
+}
+@keyframes starFloat{
+  0%,100%{transform:translate(0,0) rotate(0deg) scale(1);opacity:.25}
+  33%{transform:translate(var(--mx,8px),var(--my,-12px)) rotate(20deg) scale(1.15);opacity:.55}
+  66%{transform:translate(var(--mx2,-6px),var(--my2,8px)) rotate(-10deg) scale(.9);opacity:.35}
+}
+
+/* ═══════════════════════════════════════
+   HEADER — Game Title Bar
+═══════════════════════════════════════ */
+header{
+  position:relative;z-index:20;
+  background:linear-gradient(180deg,#1a1435 0%,#120f28 100%);
+  border-bottom:2px solid rgba(192,132,252,.3);
+  padding:0 24px;
+  display:flex;align-items:center;gap:0;
+  box-shadow:0 4px 24px rgba(0,0,0,.5),0 0 40px rgba(124,58,237,.15);
+  height:64px;overflow:hidden;
+}
+/* decorative top stripe */
+header::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,#7c3aed,#f472b6,#fbbf24,#34d399,#7c3aed);
+  background-size:200%;animation:rainbowShift 3s linear infinite;
+}
+@keyframes rainbowShift{from{background-position:0%}to{background-position:200%}}
+
+.h-logo{
+  font-family:var(--font-game);font-size:1.55rem;letter-spacing:.04em;
+  background:linear-gradient(135deg,var(--p3),var(--pink),var(--gold));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 2px 8px rgba(192,132,252,.5));
+  display:flex;align-items:center;gap:8px;flex-shrink:0;
+}
+.h-logo-icon{
+  font-size:1.8rem;-webkit-text-fill-color:initial;
+  animation:logoBob 2.5s ease-in-out infinite;
+  filter:drop-shadow(0 0 12px rgba(192,132,252,.8));
+}
+@keyframes logoBob{0%,100%{transform:translateY(0) rotate(-5deg)}50%{transform:translateY(-5px) rotate(5deg)}}
+
+/* Resource bar (coins / tickets) */
+.h-resources{
+  display:flex;gap:8px;margin-left:auto;align-items:center;flex-wrap:wrap;
+}
+.res-pill{
+  background:rgba(0,0,0,.35);border:1.5px solid rgba(192,132,252,.3);
+  border-radius:999px;padding:5px 14px 5px 10px;
+  display:flex;align-items:center;gap:6px;font-size:.82rem;
+  backdrop-filter:blur(8px);transition:border-color .2s;
+}
+.res-pill:hover{border-color:var(--borderh)}
+.res-icon{font-size:1rem}
+.res-val{font-family:var(--font-game);font-size:.9rem;color:var(--gold)}
+.res-lbl{color:var(--muted);font-size:.72rem}
+
+/* ═══════════════════════════════════════
+   TABS — Game Menu Bar
+═══════════════════════════════════════ */
+nav.tabs{
+  position:relative;z-index:20;
+  background:linear-gradient(180deg,#120f28,#0d0b1e);
+  border-bottom:1px solid var(--border);
+  display:flex;gap:0;padding:0 20px;flex-wrap:wrap;
+}
+.tab-btn{
+  position:relative;padding:12px 20px;border:none;background:transparent;
+  color:var(--muted);cursor:pointer;font-family:var(--font-body);font-size:.88rem;font-weight:600;
+  transition:color .2s;white-space:nowrap;overflow:hidden;
+}
+.tab-btn .tb-bg{
+  position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(192,132,252,.12),transparent);
+  opacity:0;transition:opacity .2s;
+}
+.tab-btn .tb-line{
+  position:absolute;bottom:0;left:50%;right:50%;height:3px;border-radius:3px 3px 0 0;
+  background:linear-gradient(90deg,var(--p5),var(--pink));
+  box-shadow:0 0 8px var(--p5);
+  transition:all .28s cubic-bezier(.4,0,.2,1);
+}
+.tab-btn.active{color:var(--p3)}
+.tab-btn.active .tb-bg{opacity:1}
+.tab-btn.active .tb-line{left:5%;right:5%}
+.tab-btn:hover:not(.active){color:var(--text)}
+.tab-btn:hover:not(.active) .tb-bg{opacity:.5}
+
+/* ═══════════════════════════════════════
+   LAYOUT
+═══════════════════════════════════════ */
+.page{display:none;padding:22px 24px;max-width:1160px;margin:0 auto;position:relative;z-index:5}
+.page.active{display:block;animation:pgIn .3s ease}
+@keyframes pgIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:740px){.grid2{grid-template-columns:1fr}}
+
+/* ─── Game Panel (card) ─── */
+.panel{
+  background:var(--glass);
+  border:1.5px solid var(--border);
+  border-radius:var(--rd);padding:20px;
+  backdrop-filter:blur(16px);
+  position:relative;overflow:hidden;
+  transition:border-color .25s,box-shadow .25s;
+}
+.panel::before{
+  content:'';position:absolute;inset:0;border-radius:var(--rd);
+  background:linear-gradient(135deg,rgba(255,255,255,.04) 0%,transparent 50%);
+  pointer-events:none;
+}
+.panel:hover{border-color:var(--borderh);box-shadow:0 0 24px rgba(124,58,237,.18)}
+.panel-title{
+  font-family:var(--font-game);font-size:1rem;letter-spacing:.03em;
+  margin-bottom:16px;display:flex;align-items:center;gap:8px;
+  color:var(--p3);
+}
+.panel-title .pt-icon{font-size:1.2rem}
+.panel-title::after{
+  content:'';flex:1;height:1px;
+  background:linear-gradient(90deg,var(--borderh),transparent);
+  margin-left:8px;
+}
+
+/* ─── Section Label ─── */
+.section-lbl{
+  display:inline-flex;align-items:center;gap:6px;
+  background:rgba(124,58,237,.18);border:1px solid rgba(192,132,252,.3);
+  border-radius:999px;padding:4px 14px;font-size:.78rem;font-weight:700;
+  color:var(--p3);letter-spacing:.05em;margin-bottom:14px;
+}
+
+/* ═══════════════════════════════════════
+   FORM ELEMENTS
+═══════════════════════════════════════ */
+label{font-size:.82rem;color:var(--muted);display:block;margin-bottom:5px;font-weight:600}
+input,select{
+  background:rgba(0,0,0,.3);border:1.5px solid rgba(192,132,252,.2);
+  border-radius:var(--rm);color:var(--text);padding:9px 13px;width:100%;
+  font-family:var(--font-body);font-size:.88rem;
+  transition:border-color .2s,box-shadow .2s,background .2s;
+}
+input:focus,select:focus{
+  outline:none;border-color:var(--p4);
+  background:rgba(124,58,237,.1);
+  box-shadow:0 0 0 3px rgba(124,58,237,.18),0 0 16px rgba(192,132,252,.1);
+}
+select option{background:#1c1740}
+.frow{margin-bottom:12px}
+
+/* ═══════════════════════════════════════
+   GAME BUTTONS
+═══════════════════════════════════════ */
+.btn{
+  position:relative;overflow:hidden;border:none;cursor:pointer;
+  font-family:var(--font-body);font-weight:700;font-size:.88rem;
+  border-radius:var(--rm);padding:10px 20px;transition:all .2s;
+  -webkit-user-select:none;user-select:none;
+}
+/* Shine sweep */
+.btn::before{
+  content:'';position:absolute;top:0;left:-80%;width:60%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent);
+  transform:skewX(-15deg);transition:left .4s;
+}
+.btn:hover::before{left:130%}
+.btn:active{transform:scale(.95)}
+/* Bottom border 3D effect */
+.btn::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:3px;
+  background:rgba(0,0,0,.25);border-radius:0 0 var(--rm) var(--rm);
+}
+
+/* Primary (purple) */
+.btn-primary{
+  background:linear-gradient(180deg,#9333ea,#7c3aed);
+  color:#fff;box-shadow:0 4px 0 #4c1d95,0 6px 20px rgba(124,58,237,.4);
+  border:1px solid rgba(255,255,255,.15);
+}
+.btn-primary:hover{box-shadow:0 4px 0 #4c1d95,0 8px 28px rgba(124,58,237,.55);transform:translateY(-2px)}
+.btn-primary:active{box-shadow:0 1px 0 #4c1d95;transform:translateY(2px)}
+
+/* Pull button (gold/purple gradient) */
+.btn-pull{
+  background:linear-gradient(180deg,#c084fc,#a855f7 50%,#9333ea);
+  color:#fff;font-family:var(--font-game);font-size:1rem;letter-spacing:.06em;
+  padding:14px 32px;border-radius:16px;
+  box-shadow:0 5px 0 #5b21b6,0 8px 28px rgba(124,58,237,.5);
+  border:1px solid rgba(255,255,255,.2);
+}
+.btn-pull:hover{box-shadow:0 5px 0 #5b21b6,0 10px 36px rgba(124,58,237,.65),0 0 40px rgba(192,132,252,.3);transform:translateY(-3px)}
+.btn-pull:active{box-shadow:0 1px 0 #5b21b6;transform:translateY(4px)}
+.btn-pull:disabled,.btn-pull[data-locked]{
+  background:linear-gradient(180deg,#4a4060,#35304e);
+  box-shadow:0 3px 0 #28243a;
+  opacity:.55;cursor:not-allowed;transform:none;
+  filter:grayscale(.4);
+}
+.btn-pull:disabled::before,.btn-pull[data-locked]::before{display:none}
+
+/* Free roll (green) */
+.btn-free{
+  background:linear-gradient(180deg,#34d399,#059669);
+  color:#fff;font-family:var(--font-game);font-size:.95rem;
+  padding:12px 24px;border-radius:16px;
+  box-shadow:0 4px 0 #065f46,0 6px 18px rgba(52,211,153,.35);
+  border:1px solid rgba(255,255,255,.18);
+}
+.btn-free:hover{box-shadow:0 4px 0 #065f46,0 8px 26px rgba(52,211,153,.5);transform:translateY(-2px)}
+.btn-free:active{box-shadow:0 1px 0 #065f46;transform:translateY(3px)}
+.btn-free:disabled,.btn-free[data-locked]{
+  background:linear-gradient(180deg,#2a4040,#1e3030);
+  box-shadow:0 3px 0 #102020;opacity:.5;cursor:not-allowed;transform:none;
+}
+.btn-free:disabled::before,.btn-free[data-locked]::before{display:none}
+
+/* Outline */
+.btn-outline{
+  background:rgba(124,58,237,.12);border:1.5px solid var(--borderh);color:var(--p3);
+  box-shadow:none;
+}
+.btn-outline:hover{background:rgba(124,58,237,.22);box-shadow:0 0 14px rgba(124,58,237,.25)}
+.btn-outline::after{display:none}
+
+/* Danger */
+.btn-danger{
+  background:linear-gradient(180deg,#f43f5e,#be123c);color:#fff;
+  box-shadow:0 3px 0 #881337;border:1px solid rgba(255,255,255,.15);
+}
+.btn-danger:hover{transform:translateY(-1px);box-shadow:0 3px 0 #881337,0 6px 16px rgba(244,63,94,.4)}
+.btn-danger:active{box-shadow:0 1px 0 #881337;transform:translateY(2px)}
+
+/* Small */
+.btn-sm{padding:6px 14px;font-size:.78rem;border-radius:var(--rs)}
+.btn-sm::after{height:2px}
+
+/* ═══════════════════════════════════════
+   TOTAL RATE BAR (Settings top)
+═══════════════════════════════════════ */
+.rate-bar-wrap{
+  background:var(--glass);border:1.5px solid var(--border);
+  border-radius:var(--rd);padding:18px 22px;margin-bottom:20px;
+  backdrop-filter:blur(14px);transition:border-color .3s,box-shadow .3s;
+}
+.rate-bar-wrap.err-state{
+  border-color:rgba(251,113,133,.45);
+  box-shadow:0 0 20px rgba(251,113,133,.2);
+  animation:errPulse 1.5s ease-in-out infinite;
+}
+@keyframes errPulse{0%,100%{box-shadow:0 0 12px rgba(251,113,133,.15)}50%{box-shadow:0 0 28px rgba(251,113,133,.35)}}
+.rate-bar-wrap.ok-state{
+  border-color:rgba(52,211,153,.35);
+  box-shadow:0 0 16px rgba(52,211,153,.12);
+}
+.rtb-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.rtb-title{font-family:var(--font-game);font-size:1rem;color:var(--p3);display:flex;align-items:center;gap:8px}
+.rtb-sum{font-family:var(--font-game);font-size:1.5rem;transition:color .3s}
+.rtb-sum.ok{color:var(--teal)}
+.rtb-sum.err{color:var(--rose);animation:sumBounce .4s ease}
+@keyframes sumBounce{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+.rtb-track{
+  height:16px;background:rgba(0,0,0,.3);border-radius:999px;
+  overflow:hidden;display:flex;gap:3px;padding:2px;
+  border:1px solid rgba(255,255,255,.06);
+}
+.rtb-seg{
+  height:100%;border-radius:999px;
+  transition:width .45s cubic-bezier(.4,0,.2,1);
+  position:relative;overflow:hidden;min-width:0;
+}
+.rtb-seg::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent);
+  animation:segShine 2s linear infinite;
+}
+@keyframes segShine{from{transform:translateX(-100%)}to{transform:translateX(150%)}}
+.rtb-labels{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.rtb-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:700;
+  border:1px solid;
+}
+.rtb-hint{font-size:.8rem;margin-top:8px;text-align:center;font-weight:600;min-height:20px;transition:color .3s}
+.rtb-hint.ok{color:var(--teal)} .rtb-hint.err{color:var(--rose)}
+
+/* ═══════════════════════════════════════
+   TIER CARDS (Settings)
+═══════════════════════════════════════ */
+.tier-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+@media(max-width:900px){.tier-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:460px){.tier-grid{grid-template-columns:1fr 1fr}}
+
+.tier-card{
+  background:rgba(0,0,0,.25);
+  border:2px solid var(--tc,var(--border));
+  border-radius:var(--rd);padding:18px 14px;
+  position:relative;overflow:hidden;transition:all .25s;
+}
+/* Glowing top accent line */
+.tier-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:4px;
+  background:linear-gradient(90deg,transparent,var(--tc,#a855f7),transparent);
+  box-shadow:0 0 10px var(--tg,transparent);
+}
+/* Corner sparkle */
+.tier-card::after{
+  content:var(--star,'★');position:absolute;top:10px;right:10px;
+  font-size:.85rem;color:var(--tc);opacity:.35;
+  animation:cornerSpin 8s linear infinite;
+}
+@keyframes cornerSpin{from{transform:rotate(0) scale(1)}to{transform:rotate(360deg) scale(1)}}
+.tier-card:hover{
+  transform:translateY(-4px);
+  box-shadow:0 8px 30px var(--tg,rgba(0,0,0,.2)),0 0 0 1px var(--tc);
+}
+
+/* Tier icon + label */
+.tc-header{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.tc-icon{font-size:1.6rem;filter:drop-shadow(0 0 8px var(--tg,transparent));animation:icFloat 3s ease-in-out infinite}
+@keyframes icFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.tc-name{
+  font-family:var(--font-game);font-size:1.3rem;color:var(--tc);
+  text-shadow:0 0 16px var(--tg,transparent);letter-spacing:.06em;
+}
+
+/* Big rate number */
+.tc-rate-big{
+  font-family:var(--font-game);font-size:2.8rem;color:var(--tc);
+  text-shadow:0 0 20px var(--tg,transparent);
+  line-height:1;text-align:center;margin-bottom:4px;
+  transition:all .25s;
+}
+.tc-rate-pct{font-size:.78rem;color:var(--muted);text-align:center;margin-bottom:12px}
+
+/* Slider */
+.tc-slider{
+  -webkit-appearance:none;appearance:none;width:100%;height:8px;
+  background:rgba(255,255,255,.1);border-radius:4px;outline:none;cursor:pointer;margin-bottom:10px;
+}
+.tc-slider::-webkit-slider-thumb{
+  -webkit-appearance:none;width:22px;height:22px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#fff 0%,var(--tc) 50%);
+  border:2px solid rgba(255,255,255,.5);cursor:pointer;
+  box-shadow:0 0 12px var(--tg,transparent),0 2px 4px rgba(0,0,0,.4);
+  transition:transform .15s,box-shadow .15s;
+}
+.tc-slider::-webkit-slider-thumb:hover{transform:scale(1.25);box-shadow:0 0 20px var(--tg)}
+.tc-slider::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--tc);border:2px solid rgba(255,255,255,.4)}
+
+/* Input under slider */
+.tc-input{
+  background:rgba(0,0,0,.4);border:1.5px solid rgba(255,255,255,.1);
+  border-radius:var(--rs);color:var(--tc);padding:7px;
+  width:100%;text-align:center;font-family:var(--font-game);font-size:1rem;
+  transition:border-color .2s,box-shadow .2s;
+}
+.tc-input:focus{outline:none;border-color:var(--tc);box-shadow:0 0 0 2px var(--tg,rgba(0,0,0,0))}
+
+.tc-items{
+  margin-top:10px;display:flex;align-items:center;justify-content:center;gap:5px;
+  font-size:.75rem;color:var(--muted);
+}
+.tc-items span{
+  background:rgba(0,0,0,.35);border:1px solid var(--tc);
+  border-radius:999px;padding:2px 10px;color:var(--tc);font-weight:700;font-size:.8rem;
+}
+
+/* ═══════════════════════════════════════
+   ITEM POOL PER TIER
+═══════════════════════════════════════ */
+.pool-block{
+  background:rgba(0,0,0,.2);border:1.5px solid var(--border);
+  border-radius:var(--rd);overflow:hidden;margin-bottom:12px;
+}
+.pool-head{
+  display:flex;align-items:center;gap:10px;padding:13px 18px;
+  cursor:pointer;user-select:none;transition:background .2s;
+  border-bottom:1px solid transparent;
+}
+.pool-head:hover{background:rgba(192,132,252,.07)}
+.pool-head.open{border-bottom-color:var(--border)}
+.ph-badge{
+  font-family:var(--font-game);font-size:.88rem;padding:4px 14px;
+  border-radius:999px;border:1.5px solid var(--tc,var(--border));
+  color:var(--tc,var(--text));background:rgba(0,0,0,.3);
+  text-shadow:0 0 10px var(--tg,transparent);
+}
+.ph-meta{flex:1;font-size:.82rem;color:var(--muted)}
+.ph-arrow{color:var(--muted);font-size:.85rem;transition:transform .25s}
+.ph-arrow.open{transform:rotate(180deg)}
+.pool-body{max-height:0;overflow:hidden;transition:max-height .35s cubic-bezier(.4,0,.2,1);padding:0 18px}
+.pool-body.open{max-height:600px;padding:14px 18px}
+
+/* Add item row */
+.add-row{
+  display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;
+  background:rgba(124,58,237,.06);border:1px solid rgba(192,132,252,.15);
+  border-radius:var(--rm);padding:12px;margin-bottom:12px;
+}
+.add-row .frow{margin:0;flex:1;min-width:90px}
+
+/* Item chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px;min-height:32px}
+.chip{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:5px 10px 5px 8px;border-radius:999px;
+  border:1.5px solid var(--tc,var(--border));
+  background:rgba(0,0,0,.3);
+  font-size:.78rem;font-weight:700;color:var(--tc,var(--text));
+  animation:chipPop .25s cubic-bezier(.175,.885,.32,1.4);
+}
+@keyframes chipPop{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+.chip-rm{
+  background:rgba(255,255,255,.1);border:none;cursor:pointer;
+  color:rgba(255,255,255,.5);border-radius:50%;width:16px;height:16px;
+  display:flex;align-items:center;justify-content:center;font-size:.7rem;
+  transition:all .15s;padding:0;
+}
+.chip-rm:hover{background:var(--rose);color:#fff}
+.chip-empty{font-size:.78rem;color:var(--dim);font-style:italic;padding:6px 0}
+
+/* ═══════════════════════════════════════
+   GACHA SCREEN — Pull Banner
+═══════════════════════════════════════ */
+.banner-wrap{
+  position:relative;border-radius:var(--rd);overflow:hidden;
+  background:linear-gradient(160deg,#1a1040,#0d0b1e 60%,#1c0d30);
+  border:2px solid rgba(192,132,252,.25);
+  box-shadow:0 0 40px rgba(124,58,237,.15),inset 0 0 60px rgba(0,0,0,.3);
+  padding:28px 20px 24px;text-align:center;
+}
+/* Decorative corner ornaments */
+.banner-wrap::before,.banner-wrap::after{
+  content:'✦';position:absolute;font-size:1.4rem;color:rgba(192,132,252,.25);
+  animation:ornamentPulse 3s ease-in-out infinite;
+}
+.banner-wrap::before{top:12px;left:16px}
+.banner-wrap::after{bottom:12px;right:16px;animation-delay:1.5s}
+@keyframes ornamentPulse{0%,100%{opacity:.2;transform:scale(.9)}50%{opacity:.55;transform:scale(1.1)}}
+
+.banner-title{
+  font-family:var(--font-game);font-size:1.6rem;letter-spacing:.06em;
+  background:linear-gradient(90deg,var(--p3),var(--pink),var(--gold),var(--p3));
+  background-size:200%;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  animation:titleShim 3s linear infinite;margin-bottom:6px;
+}
+@keyframes titleShim{from{background-position:0%}to{background-position:200%}}
+.banner-sub{font-size:.82rem;color:var(--muted);margin-bottom:4px}
+.banner-pool-status{
+  display:inline-flex;align-items:center;gap:6px;
+  font-size:.82rem;padding:5px 16px;border-radius:999px;margin-bottom:20px;
+  font-weight:600;transition:all .3s;
+}
+.banner-pool-status.ok{background:rgba(52,211,153,.12);color:var(--teal);border:1px solid rgba(52,211,153,.3)}
+.banner-pool-status.err{
+  background:rgba(251,113,133,.12);color:var(--rose);border:1px solid rgba(251,113,133,.3);
+  animation:statusPulse 1.5s ease-in-out infinite;
+}
+@keyframes statusPulse{0%,100%{box-shadow:none}50%{box-shadow:0 0 12px rgba(251,113,133,.3)}}
+
+/* Pull buttons area */
+.pull-btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:6px}
+
+/* Lock overlay on buttons */
+.btn-lock-wrap{position:relative;display:inline-block}
+.btn-lock-overlay{
+  position:absolute;inset:0;border-radius:inherit;
+  background:rgba(0,0,0,.0);display:flex;align-items:center;justify-content:center;
+  font-size:1.2rem;opacity:0;pointer-events:none;transition:opacity .2s;
+  z-index:10;
+}
+.btn-pull:disabled + .btn-lock-overlay,
+.btn-pull[data-locked] + .btn-lock-overlay,
+.btn-free:disabled + .btn-lock-overlay,
+.btn-free[data-locked] + .btn-lock-overlay{opacity:1}
+
+.result-grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:22px;min-height:30px}
+
+/* ─── Pity Stats ─── */
+.pity-pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.stat-pill{
+  display:flex;align-items:center;gap:7px;
+  background:rgba(0,0,0,.35);border:1.5px solid rgba(192,132,252,.2);
+  border-radius:999px;padding:7px 16px;font-size:.8rem;
+  backdrop-filter:blur(8px);transition:border-color .2s;
+}
+.stat-pill:hover{border-color:var(--borderh)}
+.sv{font-family:var(--font-game);font-size:.95rem;color:var(--p3)}
+.sv-g{font-family:var(--font-game);font-size:.95rem;color:var(--gold)}
+.sv-t{font-family:var(--font-game);font-size:.95rem;color:var(--teal)}
+
+/* Pity bar */
+.pity-panel{
+  background:var(--glass);border:1.5px solid var(--border);
+  border-radius:var(--rd);padding:16px 20px;backdrop-filter:blur(12px);
+}
+.pity-top{display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:10px}
+.pity-track{height:12px;background:rgba(0,0,0,.4);border-radius:6px;overflow:hidden;
+  border:1px solid rgba(255,255,255,.05)}
+.pity-fill{
+  height:100%;border-radius:6px;position:relative;overflow:hidden;
+  background:linear-gradient(90deg,var(--p6),var(--p4),var(--pink));
+  transition:width .5s cubic-bezier(.4,0,.2,1);
+}
+.pity-fill::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);
+  animation:pfShim 1.8s linear infinite;
+}
+@keyframes pfShim{from{transform:translateX(-100%)}to{transform:translateX(150%)}}
+.pity-hint{font-size:.78rem;color:var(--muted);margin-top:8px}
+
+/* ═══════════════════════════════════════
+   CARD FLIP
+═══════════════════════════════════════ */
+.flip-wrap{
+  perspective:900px;width:96px;height:136px;
+  display:inline-block;cursor:pointer;position:relative;
+}
+.flip-wrap:hover .flip-inner:not(.flipped){transform:rotateY(14deg) translateY(-4px)}
+.flip-inner{
+  position:relative;transform-style:preserve-3d;
+  transition:transform .6s cubic-bezier(.4,0,.2,1);width:100%;height:100%;
+}
+.flip-inner.flipped{transform:rotateY(180deg)}
+.flip-face,.flip-back{
+  position:absolute;inset:0;backface-visibility:hidden;border-radius:14px;
+  display:flex;align-items:center;justify-content:center;
+}
+.flip-face{
+  background:linear-gradient(135deg,#1e1245,#3b1f8c,#2d0d5e);
+  border:2px solid rgba(192,132,252,.5);
+  box-shadow:0 0 20px rgba(124,58,237,.35);
+  font-size:2rem;
+  /* Card back pattern */
+  background-image:
+    radial-gradient(circle at 50% 50%,rgba(192,132,252,.12) 0%,transparent 60%),
+    repeating-linear-gradient(45deg,rgba(192,132,252,.04) 0px,rgba(192,132,252,.04) 1px,transparent 1px,transparent 8px);
+}
+.flip-back{
+  transform:rotateY(180deg);
+  flex-direction:column;padding:10px 6px;
+}
+/* Rarity-specific back styles */
+.fw-SSR .flip-back{
+  background:linear-gradient(160deg,rgba(251,191,36,.18),rgba(245,158,11,.06));
+  border:2px solid rgba(251,191,36,.7);
+  box-shadow:0 0 28px rgba(251,191,36,.4),inset 0 0 20px rgba(251,191,36,.06);
+}
+.fw-SSR .flip-back::after{
+  content:'';position:absolute;inset:0;border-radius:12px;
+  background:linear-gradient(108deg,transparent 28%,rgba(255,215,0,.25) 50%,transparent 72%);
+  animation:goldSweep 2s ease-in-out infinite;pointer-events:none;
+}
+@keyframes goldSweep{0%,45%{transform:translateX(-100%)}85%,100%{transform:translateX(120%)}}
+.fw-SR .flip-back{
+  background:linear-gradient(160deg,rgba(244,114,182,.16),rgba(236,72,153,.05));
+  border:2px solid rgba(244,114,182,.6);
+  box-shadow:0 0 24px rgba(244,114,182,.3);
+}
+.fw-R .flip-back{
+  background:linear-gradient(160deg,rgba(56,189,248,.13),rgba(14,165,233,.04));
+  border:2px solid rgba(56,189,248,.5);
+  box-shadow:0 0 18px rgba(56,189,248,.22);
+}
+.fw-N .flip-back{
+  background:rgba(255,255,255,.04);
+  border:1.5px solid rgba(157,126,201,.3);
+}
+.fb-icon{font-size:2.1rem;display:block;margin-bottom:6px;line-height:1}
+.fb-name{font-size:.67rem;font-weight:700;word-break:break-word;line-height:1.3;text-align:center}
+.fb-tier{font-size:.6rem;margin-top:4px;font-weight:700;letter-spacing:.05em;text-align:center;font-family:var(--font-game)}
+
+/* ═══════════════════════════════════════
+   SPIN OVERLAY
+═══════════════════════════════════════ */
+#spin-overlay{
+  position:fixed;inset:0;z-index:9999;
+  background:rgba(6,4,16,.93);backdrop-filter:blur(12px);
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity .3s;
+}
+#spin-overlay.active{opacity:1;pointer-events:all}
+.sp-scene{position:relative;display:flex;flex-direction:column;align-items:center;gap:0}
+.sp-orb{
+  width:150px;height:150px;border-radius:50%;
+  background:radial-gradient(circle at 36% 36%,var(--p3),var(--p5) 55%,#1a0a3e);
+  box-shadow:0 0 40px rgba(168,85,247,.6),0 0 90px rgba(124,58,237,.3);
+  display:flex;align-items:center;justify-content:center;font-size:3.5rem;
+  animation:spBreath .9s ease-in-out infinite alternate,spHue 4s linear infinite;
+}
+@keyframes spBreath{from{transform:scale(.9);box-shadow:0 0 30px rgba(168,85,247,.4)}to{transform:scale(1.1);box-shadow:0 0 70px rgba(168,85,247,.7)}}
+@keyframes spHue{from{filter:hue-rotate(0)}to{filter:hue-rotate(360deg)}}
+.sp-ring{position:absolute;border-radius:50%;border:2px solid;animation:spRing 1.2s ease-out infinite}
+.sp-ring:nth-child(1){width:185px;height:185px;border-color:rgba(192,132,252,.5);animation-delay:0s}
+.sp-ring:nth-child(2){width:230px;height:230px;border-color:rgba(244,114,182,.3);animation-delay:.2s}
+.sp-ring:nth-child(3){width:275px;height:275px;border-color:rgba(251,191,36,.2);animation-delay:.4s}
+.sp-ring:nth-child(4){width:320px;height:320px;border-color:rgba(52,211,153,.12);animation-delay:.6s}
+@keyframes spRing{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.12);opacity:0}}
+.sp-orbit{position:absolute;width:220px;height:220px;border-radius:50%}
+.sp-orbit:nth-child(5){animation:orb 2s linear infinite}
+.sp-orbit:nth-child(6){animation:orb 3.2s linear infinite reverse}
+@keyframes orb{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.sp-dot{position:absolute;top:0;left:50%;transform:translateX(-50%);
+  width:9px;height:9px;border-radius:50%;box-shadow:0 0 8px currentColor}
+.sp-label{margin-top:26px;font-family:var(--font-game);font-size:.95rem;
+  color:var(--p3);letter-spacing:.12em;animation:spLbl 1s ease-in-out infinite alternate}
+@keyframes spLbl{from{opacity:.4}to{opacity:1}}
+
+/* ═══════════════════════════════════════
+   REVEAL OVERLAY
+═══════════════════════════════════════ */
+#rv-overlay{
+  position:fixed;inset:0;z-index:10000;
+  display:flex;align-items:center;justify-content:center;
+  pointer-events:none;opacity:0;
+}
+#rv-overlay.active{pointer-events:all}
+#rv-flash{position:absolute;inset:0;background:white;opacity:0;pointer-events:none}
+#rv-rays{position:absolute;width:600px;height:600px;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none}
+.rv-ray{position:absolute;top:50%;left:50%;transform-origin:left center;border-radius:0 4px 4px 0;opacity:0}
+#rv-announce{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-60%);
+  text-align:center;pointer-events:none;opacity:0;
+}
+#rv-tier-text{
+  font-family:var(--font-game);font-size:3.5rem;letter-spacing:.1em;
+  text-shadow:0 0 50px currentColor,0 0 100px currentColor,0 4px 16px rgba(0,0,0,.9);
+}
+#rv-item-name{font-size:1.15rem;color:#fff;margin-top:8px;text-shadow:0 2px 10px rgba(0,0,0,.9);font-weight:700}
+#rv-sub{font-size:.9rem;margin-top:4px;opacity:.8;letter-spacing:.08em;font-family:var(--font-game)}
+@keyframes rvIn{0%{opacity:0;transform:translate(-50%,-60%) scale(.4)}45%{opacity:1;transform:translate(-50%,-60%) scale(1.1)}70%{transform:translate(-50%,-60%) scale(.97)}85%{transform:translate(-50%,-60%) scale(1.03)}100%{transform:translate(-50%,-60%) scale(1)}}
+@keyframes rvOut{from{opacity:1;transform:translate(-50%,-60%) scale(1)}to{opacity:0;transform:translate(-50%,-68%) scale(.8)}}
+@keyframes rvRay{0%{opacity:0;transform:rotate(var(--a)) scaleX(0)}35%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) scaleX(1)}}
+@keyframes screenShake{0%{transform:translate(0,0)}10%{transform:translate(-6px,-4px) rotate(-.4deg)}20%{transform:translate(7px,3px) rotate(.35deg)}30%{transform:translate(-5px,5px) rotate(-.3deg)}40%{transform:translate(6px,-3px) rotate(.25deg)}50%{transform:translate(-4px,4px)}60%{transform:translate(4px,-4px)}70%{transform:translate(-2px,2px)}80%{transform:translate(2px,-2px)}90%{transform:translate(-1px,1px)}100%{transform:translate(0,0)}}
+.shake{animation:screenShake .5s ease-out}
+
+/* ═══════════════════════════════════════
+   STATS
+═══════════════════════════════════════ */
+.sum-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:20px}
+@media(max-width:680px){.sum-grid{grid-template-columns:repeat(3,1fr)}}
+.sum-card{
+  background:var(--glass);border:1.5px solid var(--border);border-radius:var(--rd);
+  padding:14px;text-align:center;backdrop-filter:blur(10px);
+  position:relative;overflow:hidden;transition:all .25s;
+}
+.sum-card::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,transparent,var(--sc,var(--p4)),transparent);animation:scLine 3s ease-in-out infinite alternate}
+@keyframes scLine{from{opacity:.2}to{opacity:1}}
+.sum-card:hover{border-color:var(--borderh);transform:translateY(-3px)}
+.s-cnt{font-family:var(--font-game);font-size:1.7rem;line-height:1}
+.s-lbl{font-size:.72rem;color:var(--muted);margin-top:4px}
+.s-pct{font-size:.78rem;margin-top:3px;opacity:.85}
+.h-log{max-height:280px;overflow-y:auto;font-size:.82rem}
+.h-row{display:flex;align-items:center;gap:8px;padding:5px 0;
+  border-bottom:1px solid rgba(192,132,252,.07);transition:background .12s}
+.h-row:hover{background:rgba(192,132,252,.06);padding-left:4px}
+.h-num{color:var(--dim);width:52px;flex-shrink:0;font-size:.76rem}
+.chart-wrap{position:relative;height:230px;margin-top:12px}
+
+/* ═══════════════════════════════════════
+   MONTE CARLO
+═══════════════════════════════════════ */
+.mc-ctrl{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:20px}
+.mc-ctrl .frow{margin:0;flex:1;min-width:110px}
+.mc-box{background:rgba(124,58,237,.06);border:1px solid rgba(192,132,252,.2);border-radius:var(--rd);padding:16px}
+.mc-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid rgba(192,132,252,.1);font-size:.87rem}
+.mc-row:last-child{border:none}
+
+/* ═══════════════════════════════════════
+   PARTICLES
+═══════════════════════════════════════ */
+.particle,.star-p{position:fixed;pointer-events:none;z-index:9998;animation:fy var(--dur,.8s) ease-out forwards}
+.particle{border-radius:50%}
+@keyframes fy{0%{transform:translate(0,0) scale(1) rotate(0);opacity:1}100%{transform:translate(var(--tx),var(--ty)) scale(0) rotate(var(--rot,360deg));opacity:0}}
+
+/* ═══════════════════════════════════════
+   NOTIFICATION
+═══════════════════════════════════════ */
+#notif{
+  position:fixed;top:70px;right:20px;z-index:10100;
+  background:rgba(16,12,32,.96);
+  border-radius:var(--rd);padding:12px 20px;font-size:.85rem;font-weight:700;
+  transform:translateX(140%);transition:transform .3s cubic-bezier(.4,0,.2,1);
+  pointer-events:none;backdrop-filter:blur(16px);
+  box-shadow:0 8px 24px rgba(0,0,0,.5);max-width:280px;
+}
+#notif.show{transform:translateX(0)}
+#notif.ok{border:2px solid rgba(52,211,153,.5);color:var(--teal)}
+#notif.err{border:2px solid rgba(251,113,133,.5);color:var(--rose)}
+
+/* MISC */
+.sep{height:1px;background:var(--border);margin:14px 0}
+.flex-end{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.mt-16{margin-top:16px}
+.text-muted{color:var(--muted);font-size:.82rem;line-height:1.6}
+.tc{text-align:center}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:rgba(192,132,252,.3);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--p4)}
+</style>
+</head>
+<body>
+
+<!-- BG -->
+<canvas id="bg-canvas"></canvas>
+<div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+
+<!-- Deco stars -->
+<div class="deco-star" style="top:15%;left:5%;--sz:1.2rem;--d:7s;--mx:12px;--my:-15px;--mx2:-8px;--my2:10px">✦</div>
+<div class="deco-star" style="top:70%;left:92%;--sz:.9rem;--d:9s;--mx:-10px;--my:-12px;--mx2:8px;--my2:14px">✧</div>
+<div class="deco-star" style="top:40%;left:3%;--sz:.7rem;--d:11s;--mx:7px;--my:-10px;--mx2:-5px;--my2:8px">⋆</div>
+<div class="deco-star" style="top:85%;left:8%;--sz:1rem;--d:8s;--mx:9px;--my:-14px;--mx2:-7px;--my2:11px">✦</div>
+<div class="deco-star" style="top:20%;left:88%;--sz:1.1rem;--d:10s;--mx:-11px;--my:-13px;--mx2:9px;--my2:10px">✧</div>
+
+<!-- Reveal Overlay -->
+<div id="rv-overlay">
+  <div id="rv-flash"></div>
+  <div id="rv-rays"></div>
+  <div id="rv-announce">
+    <div id="rv-tier-text">SSR</div>
+    <div id="rv-item-name"></div>
+    <div id="rv-sub"></div>
+  </div>
+</div>
+
+<!-- Spin Overlay -->
+<div id="spin-overlay">
+  <div class="sp-scene">
+    <div class="sp-ring"></div><div class="sp-ring"></div>
+    <div class="sp-ring"></div><div class="sp-ring"></div>
+    <div class="sp-orbit"><div class="sp-dot" style="color:var(--p3);background:var(--p3)"></div></div>
+    <div class="sp-orbit"><div class="sp-dot" style="color:var(--pink);background:var(--pink)"></div></div>
+    <div class="sp-orb" id="sp-core">✨</div>
+    <div class="sp-label" id="sp-label">กำลังสุ่ม...</div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="h-logo">
+    <span class="h-logo-icon">🔮</span>
+    Gacha Simulator
+  </div>
+  <div class="h-resources">
+    <div class="res-pill"><span class="res-icon">💎</span><span class="res-val" id="res-pulls">0</span><span class="res-lbl">pulls</span></div>
+    <div class="res-pill"><span class="res-icon">⭐</span><span class="res-val" id="res-ssr">0</span><span class="res-lbl">SSR</span></div>
+    <div class="res-pill"><span class="res-icon">🎁</span><span class="res-val" id="res-free">0</span><span class="res-lbl">free</span></div>
+  </div>
+</header>
+
+<!-- TABS -->
+<nav class="tabs">
+  <button class="tab-btn active" onclick="switchTab('settings')">⚙️ ตั้งค่า<div class="tb-bg"></div><div class="tb-line"></div></button>
+  <button class="tab-btn" onclick="switchTab('gacha')">🎲 กาชา<div class="tb-bg"></div><div class="tb-line"></div></button>
+  <button class="tab-btn" onclick="switchTab('stats')">📊 สถิติ<div class="tb-bg"></div><div class="tb-line"></div></button>
+  <button class="tab-btn" onclick="switchTab('montecarlo')">🧪 Monte Carlo<div class="tb-bg"></div><div class="tb-line"></div></button>
+</nav>
+
+<!-- ═══════ SETTINGS PAGE ═══════ -->
+<div id="page-settings" class="page active">
+
+  <div class="rate-bar-wrap ok-state" id="rate-bar-wrap">
+    <div class="rtb-top">
+      <div class="rtb-title">📊 อัตรารวมทุก Tier</div>
+      <div class="rtb-sum ok" id="rtb-sum">100.00%</div>
+    </div>
+    <div class="rtb-track">
+      <div class="rtb-seg" id="seg-SSR" style="background:linear-gradient(90deg,#92400e,#fbbf24);width:1%"></div>
+      <div class="rtb-seg" id="seg-SR"  style="background:linear-gradient(90deg,#9d174d,#f472b6);width:9%"></div>
+      <div class="rtb-seg" id="seg-R"   style="background:linear-gradient(90deg,#0369a1,#38bdf8);width:30%"></div>
+      <div class="rtb-seg" id="seg-N"   style="background:linear-gradient(90deg,#4c1d95,#9d7ec9);width:60%"></div>
+    </div>
+    <div class="rtb-labels">
+      <span class="rtb-badge" style="color:var(--ssr-c);border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.08)">👑 SSR <span id="lbl-SSR">1%</span></span>
+      <span class="rtb-badge" style="color:var(--sr-c);border-color:rgba(244,114,182,.35);background:rgba(244,114,182,.08)">💖 SR <span id="lbl-SR">9%</span></span>
+      <span class="rtb-badge" style="color:var(--r-c);border-color:rgba(56,189,248,.35);background:rgba(56,189,248,.08)">💎 R <span id="lbl-R">30%</span></span>
+      <span class="rtb-badge" style="color:var(--n-c);border-color:rgba(157,126,201,.3);background:rgba(157,126,201,.08)">⚪ N <span id="lbl-N">60%</span></span>
+    </div>
+    <div class="rtb-hint ok" id="rtb-hint">✓ พร้อมใช้งาน — ผลรวมครบ 100%</div>
+  </div>
+
+  <!-- Tier Cards -->
+  <div class="tier-grid" id="tier-grid"></div>
+
+  <!-- Item Pools -->
+  <div class="panel-title" style="margin-bottom:14px"><span class="pt-icon">🗂️</span> Item Pool ต่อ Tier</div>
+  <div id="item-pools"></div>
+
+  <!-- Pity & Free Roll settings -->
+  <div class="grid2 mt-16">
+    <div class="panel">
+      <div class="panel-title"><span class="pt-icon">🛡️</span> Pity System</div>
+      <div class="frow"><label>Hard Pity (การันตี SSR)</label><input id="cfg-hard" type="number" value="90" min="1" max="1000"></div>
+      <div class="frow"><label>Soft Pity เริ่มที่ pull ที่...</label><input id="cfg-soft" type="number" value="75" min="1" max="1000"></div>
+      <p class="text-muted">Soft pity เพิ่มโอกาส SSR +10% ต่อ pull หลัง threshold</p>
+    </div>
+    <div class="panel">
+      <div class="panel-title"><span class="pt-icon">🎁</span> Free Roll</div>
+      <div class="frow"><label>ทุก ... pull ได้ 1 Free Roll</label><input id="cfg-fe" type="number" value="10" min="1" max="1000"></div>
+      <div class="frow"><label>สะสมสูงสุด</label><input id="cfg-fm" type="number" value="50" min="1" max="9999"></div>
+    </div>
+  </div>
+
+  <div class="flex-end mt-16">
+    <button class="btn btn-outline btn-sm" onclick="loadDefaults()">↺ Default</button>
+    <button class="btn btn-primary" onclick="saveSettings()">💾 บันทึกและเล่น</button>
+  </div>
+</div>
+
+<!-- ═══════ GACHA PAGE ═══════ -->
+<div id="page-gacha" class="page">
+  <div class="pity-pills">
+    <div class="stat-pill">💎 Pulls <span class="sv" id="stat-total">0</span></div>
+    <div class="stat-pill">🛡️ Pity <span class="sv" id="stat-pity">0</span>/<span id="stat-hp">90</span></div>
+    <div class="stat-pill">🎁 Free <span class="sv-t" id="stat-free">0</span></div>
+    <div class="stat-pill">👑 SSR <span class="sv-g" id="stat-ssr-g">0</span></div>
+  </div>
+
+  <div class="banner-wrap">
+    <div class="banner-title">✨ Pull Banner ✨</div>
+    <div class="banner-sub">สุ่มรับไอเทมสุดหายาก</div>
+    <div class="banner-pool-status ok" id="pool-status-el">✅ Pool พร้อม</div>
+
+    <div class="pull-btns">
+      <button class="btn btn-pull" id="btn-pull1" onclick="doPull(1)">🔮 Pull ×1</button>
+      <button class="btn btn-pull" id="btn-pull10" onclick="doPull(10)">🔮 Pull ×10</button>
+      <button class="btn btn-free" id="btn-free" onclick="doFreePull()">🎁 Free Roll (<span id="free-count-btn">0</span>)</button>
+      <button class="btn btn-outline btn-sm" onclick="resetSession()">↺ Reset</button>
+    </div>
+
+    <div id="result-area" class="result-grid"></div>
+  </div>
+
+  <div class="pity-panel mt-16">
+    <div class="pity-top">
+      <span>Pity SSR: <b id="pity-now" style="color:var(--p3);font-family:var(--font-game)">0</b></span>
+      <span style="color:var(--muted)">Soft: <b id="soft-at">75</b> | Hard: <b id="hard-at">90</b></span>
+    </div>
+    <div class="pity-track"><div id="pity-fill" class="pity-fill" style="width:0%"></div></div>
+    <p class="pity-hint" id="pity-hint">ยังไม่ได้ pull</p>
+  </div>
+</div>
+
+<!-- ═══════ STATS PAGE ═══════ -->
+<div id="page-stats" class="page">
+  <div class="sum-grid" id="sum-grid"></div>
+  <div class="grid2">
+    <div class="panel">
+      <div class="panel-title"><span class="pt-icon">📋</span> ประวัติ</div>
+      <div class="h-log" id="h-log"><p class="text-muted tc">ยังไม่มีประวัติ</p></div>
+      <div class="sep"></div>
+      <div class="flex-end">
+        <button class="btn btn-outline btn-sm" onclick="exportCSV()">⬇️ CSV</button>
+        <button class="btn btn-danger btn-sm" onclick="clearHistory()">🗑️ ล้าง</button>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title"><span class="pt-icon">📊</span> ตั้งค่า vs จริง</div>
+      <div class="chart-wrap"><canvas id="cmpChart"></canvas></div>
+    </div>
+  </div>
+  <div class="panel mt-16">
+    <div class="panel-title"><span class="pt-icon">🥧</span> สัดส่วน Tier</div>
+    <div class="chart-wrap" style="height:210px"><canvas id="donutChart"></canvas></div>
+  </div>
+</div>
+
+<!-- ═══════ MONTE CARLO PAGE ═══════ -->
+<div id="page-montecarlo" class="page">
+  <div class="panel">
+    <div class="panel-title"><span class="pt-icon">🧪</span> Monte Carlo Simulation</div>
+    <p class="text-muted" style="margin-bottom:18px">จำลอง pull จำนวนมากเพื่อวิเคราะห์สถิติและความน่าจะเป็น</p>
+    <div class="mc-ctrl">
+      <div class="frow"><label>Pulls ต่อรอบ</label><input id="mc-pulls" type="number" value="100" min="1" max="10000"></div>
+      <div class="frow"><label>Iterations</label><input id="mc-iter" type="number" value="1000" min="100" max="50000"></div>
+      <div class="frow"><label>เป้าหมาย Tier</label>
+        <select id="mc-target"><option value="SSR">SSR</option><option value="SR">SR</option><option value="R">R</option><option value="N">N</option></select>
+      </div>
+      <button class="btn btn-primary" onclick="runMC()" style="align-self:flex-end">▶ Run</button>
+    </div>
+    <div id="mc-loading" style="display:none;text-align:center;padding:36px;color:var(--muted)">
+      <div style="font-size:3rem;animation:spHue 1s linear infinite">🔮</div>
+      <div style="margin-top:10px;font-family:var(--font-game);letter-spacing:.1em">กำลังคำนวณ...</div>
+    </div>
+    <div id="mc-result" style="display:none">
+      <div class="mc-box" id="mc-stats"></div>
+      <div class="grid2 mt-16">
+        <div class="panel"><div class="panel-title"><span class="pt-icon">📊</span>Histogram</div><div class="chart-wrap"><canvas id="mcDistC"></canvas></div></div>
+        <div class="panel"><div class="panel-title"><span class="pt-icon">📈</span>CDF สะสม</div><div class="chart-wrap"><canvas id="mcCdfC"></canvas></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="notif"></div>
+
+<script>
+/* ── STARFIELD ── */
+(()=>{
+  const c=document.getElementById('bg-canvas'),ctx=c.getContext('2d'),S=[];
+  const rsz=()=>{c.width=innerWidth;c.height=innerHeight};rsz();addEventListener('resize',rsz);
+  for(let i=0;i<140;i++) S.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:Math.random()*1.5+.3,a:Math.random(),da:Math.random()*.012+.004});
+  (function d(){ctx.clearRect(0,0,c.width,c.height);S.forEach(s=>{s.a+=s.da;if(s.a>1||s.a<0)s.da*=-1;ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fillStyle=`rgba(216,180,254,${s.a})`;ctx.fill()});requestAnimationFrame(d)})();
+})();
+
+/* ── TIER META ── */
+const TM={
+  SSR:{label:'SSR',color:'#fbbf24',color2:'#f59e0b',glow:'rgba(251,191,36,.55)',bg:'rgba(50,30,0,.78)',
+       icon:'👑',rayCount:24,shakeDur:520,flash:'rgba(255,240,170,.95)',rl:'✦ SSR ✦',rs:'Ultra Rare!',rank:4},
+  SR: {label:'SR', color:'#f472b6',color2:'#ec4899',glow:'rgba(244,114,182,.5)', bg:'rgba(50,0,40,.78)',
+       icon:'💖',rayCount:16,shakeDur:360,flash:'rgba(255,200,230,.9)',rl:'◈ SR ◈', rs:'Rare Drop!',  rank:3},
+  R:  {label:'R',  color:'#38bdf8',color2:'#0ea5e9',glow:'rgba(56,189,248,.42)', bg:'rgba(0,30,50,.78)',
+       icon:'💎',rayCount:10,shakeDur:200,flash:'rgba(180,240,255,.78)',rl:'◇ R ◇',  rs:'Nice!',       rank:2},
+  N:  {label:'N',  color:'#9d7ec9',color2:'#7c5a9a',glow:'rgba(157,126,201,.3)', bg:'rgba(16,10,30,.78)',
+       icon:'⚪',rayCount:0, shakeDur:0,  flash:'',rl:'N',rs:'',rank:1},
+};
+
+/* ── STATE ── */
+let tiers={SSR:{rate:1,items:[]},SR:{rate:9,items:[]},R:{rate:30,items:[]},N:{rate:60,items:[]}};
+let history=[],pityCounter=0,totalPulls=0,freeRolls=0;
+let counts={SSR:0,SR:0,R:0,N:0};
+let charts={};
+let openPools={SSR:true,SR:false,R:false,N:false};
+let nextId=100;
+
+/* ── DEFAULTS ── */
+function loadDefaults(){
+  tiers.SSR.items=[{id:1,name:'Phoenix Wing',icon:'🔥'},{id:2,name:'Shadow Blade',icon:'⚔️'}];
+  tiers.SR.items= [{id:3,name:'Storm Crystal',icon:'💎'},{id:4,name:'Venom Fang',icon:'🐍'},{id:5,name:'Night Cloak',icon:'🌙'}];
+  tiers.R.items=  [{id:6,name:'Iron Shield',icon:'🛡️'},{id:7,name:'Flame Arrow',icon:'🏹'},{id:8,name:'Earth Hammer',icon:'🔨'}];
+  tiers.N.items=  [{id:9,name:'Healing Herb',icon:'🌿'},{id:10,name:'Iron Ore',icon:'🪨'},{id:11,name:'Wooden Stick',icon:'🪵'},{id:12,name:'Old Coin',icon:'🪙'}];
+  renderTierCards();renderItemPools();updateTotalBar();
+  notify('โหลด Default แล้ว ✓','ok');
+}
+
+/* ── RENDER TIER CARDS ── */
+function renderTierCards(){
+  document.getElementById('tier-grid').innerHTML=Object.entries(TM).map(([tid,m])=>{
+    const t=tiers[tid];
+    return`<div class="tier-card" style="--tc:${m.color};--tg:${m.glow};--star:'${['★','✦','◆','●'][Object.keys(TM).indexOf(tid)]}'" >
+      <div class="tc-header">
+        <span class="tc-icon">${m.icon}</span>
+        <span class="tc-name">${m.label}</span>
+      </div>
+      <div class="tc-rate-big" id="trn-${tid}">${t.rate}</div>
+      <div class="tc-rate-pct">% ต่อ pull</div>
+      <input type="range" class="tc-slider" id="ts-${tid}"
+        min="0" max="100" step="0.1" value="${t.rate}"
+        style="--tc:${m.color};--tg:${m.glow}"
+        oninput="onSlider('${tid}',this.value)">
+      <input type="number" class="tc-input" id="ti-${tid}"
+        min="0" max="100" step="0.01" value="${t.rate}"
+        style="--tc:${m.color}"
+        oninput="onInput('${tid}',this.value)">
+      <div class="tc-items">ไอเทม <span id="tc-cnt-${tid}">${t.items.length}</span></div>
+    </div>`;
+  }).join('');
+}
+
+function onSlider(tid,v){
+  tiers[tid].rate=parseFloat(v)||0;
+  const inp=document.getElementById('ti-'+tid);
+  if(inp) inp.value=parseFloat(v).toFixed(2);
+  const num=document.getElementById('trn-'+tid);
+  if(num) num.textContent=parseFloat(v).toFixed(1);
+  updateTotalBar();
+}
+function onInput(tid,v){
+  tiers[tid].rate=parseFloat(v)||0;
+  const sld=document.getElementById('ts-'+tid);
+  if(sld) sld.value=v;
+  const num=document.getElementById('trn-'+tid);
+  if(num) num.textContent=parseFloat(v)||0;
+  updateTotalBar();
+}
+
+/* ── TOTAL BAR ── */
+function updateTotalBar(){
+  const total=Object.values(tiers).reduce((s,t)=>s+(t.rate||0),0);
+  const ok=Math.abs(total-100)<.01;
+  const over=total>100.01;
+
+  const sumEl=document.getElementById('rtb-sum');
+  sumEl.textContent=total.toFixed(2)+'%';
+  sumEl.className='rtb-sum '+(ok?'ok':'err');
+
+  const wrap=document.getElementById('rate-bar-wrap');
+  wrap.classList.toggle('ok-state',ok);
+  wrap.classList.toggle('err-state',!ok);
+
+  let hint='';
+  if(ok)   hint='✓ พร้อมใช้งาน — ผลรวมครบ 100%';
+  else if(over) hint=`✗ เกิน ${(total-100).toFixed(2)}% — กรุณาลดอัตราบางช่อง`;
+  else          hint=`✗ ขาดอีก ${(100-total).toFixed(2)}% — กรุณาเพิ่มอัตราให้ครบ`;
+  const hintEl=document.getElementById('rtb-hint');
+  hintEl.textContent=hint;hintEl.className='rtb-hint '+(ok?'ok':'err');
+
+  // Normalize widths so bar never overflows
+  const scale=total>0?Math.min(100/total,1):1;
+  Object.keys(tiers).forEach(tid=>{
+    const seg=document.getElementById('seg-'+tid);
+    if(seg) seg.style.width=((tiers[tid].rate||0)*scale)+'%';
+    const lbl=document.getElementById('lbl-'+tid);
+    if(lbl) lbl.textContent=(tiers[tid].rate||0).toFixed(2)+'%';
+  });
+
+  // Pull buttons disabled/enabled (real disabled attribute)
+  setButtonsLocked(!ok);
+}
+
+function setButtonsLocked(locked){
+  ['btn-pull1','btn-pull10','btn-free'].forEach(id=>{
+    const btn=document.getElementById(id);
+    if(!btn) return;
+    btn.disabled=locked;
+    // Extra visual cues
+    if(locked){
+      btn.style.filter='grayscale(.5) brightness(.6)';
+      btn.style.cursor='not-allowed';
+      btn.style.transform='none';
+      btn.title='⚠️ ต้องตั้งค่าอัตรารวม 100% ก่อนจึงจะ pull ได้';
+    } else {
+      btn.style.filter='';
+      btn.style.cursor='pointer';
+      btn.title='';
+    }
+  });
+  // Pool status badge
+  const st=document.getElementById('pool-status-el');
+  if(st){
+    if(locked){
+      const total=Object.values(tiers).reduce((s,t)=>s+(t.rate||0),0);
+      const diff=total>100?`เกิน ${(total-100).toFixed(2)}%`:`ขาด ${(100-total).toFixed(2)}%`;
+      st.textContent=`🔒 ล็อก — อัตรารวม ${diff}`;
+      st.className='banner-pool-status err';
+    } else {
+      st.textContent='✅ Pool พร้อม — กด Pull ได้เลย!';
+      st.className='banner-pool-status ok';
+    }
+  }
+  // Header resources
+  document.getElementById('res-pulls').textContent=totalPulls;
+  document.getElementById('res-ssr').textContent=counts.SSR||0;
+  document.getElementById('res-free').textContent=freeRolls;
+}
+
+/* ── ITEM POOLS ── */
+function renderItemPools(){
+  document.getElementById('item-pools').innerHTML=Object.entries(TM).map(([tid,m])=>{
+    const items=tiers[tid].items,isOpen=openPools[tid];
+    return`<div class="pool-block">
+      <div class="pool-head ${isOpen?'open':''}" onclick="togglePool('${tid}')" style="--tc:${m.color};--tg:${m.glow}">
+        <span class="ph-badge">${m.icon} ${m.label}</span>
+        <span class="ph-meta ips-item-lbl-${tid}">— ${items.length} ไอเทม</span>
+        <span class="ph-arrow ${isOpen?'open':''}">▾</span>
+      </div>
+      <div class="pool-body ${isOpen?'open':''}">
+        <div class="add-row">
+          <div class="frow" style="flex:2;min-width:100px"><label>ชื่อไอเทม</label><input id="ni-name-${tid}" type="text" placeholder="ชื่อไอเทม..."></div>
+          <div class="frow" style="flex:0;min-width:55px"><label>ไอคอน</label><input id="ni-icon-${tid}" type="text" placeholder="${m.icon}" style="text-align:center"></div>
+          <div class="frow" style="flex:0;align-self:flex-end"><button class="btn btn-primary btn-sm" onclick="addItem('${tid}')">+ เพิ่ม</button></div>
+        </div>
+        <div class="chips" id="chips-${tid}">${renderChips(tid,m)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderChips(tid,m){
+  const items=tiers[tid].items;
+  if(!items.length) return`<span class="chip-empty">ยังไม่มีไอเทม — ระบบจะใช้ชื่อ Tier แทน</span>`;
+  return items.map(it=>`
+    <span class="chip" style="--tc:${m.color}">
+      <span>${it.icon||m.icon}</span>
+      <span>${it.name}</span>
+      <button class="chip-rm" onclick="removeItem('${tid}',${it.id})" title="ลบ">✕</button>
+    </span>`).join('');
+}
+
+function togglePool(tid){
+  openPools[tid]=!openPools[tid];
+  renderItemPools();
+}
+function addItem(tid){
+  const nEl=document.getElementById('ni-name-'+tid);
+  const iEl=document.getElementById('ni-icon-'+tid);
+  const name=nEl.value.trim();
+  if(!name) return notify('กรุณาใส่ชื่อไอเทม','err');
+  tiers[tid].items.push({id:nextId++,name,icon:iEl.value.trim()||TM[tid].icon});
+  nEl.value='';iEl.value='';
+  refreshPool(tid);
+}
+function removeItem(tid,id){
+  tiers[tid].items=tiers[tid].items.filter(i=>i.id!==id);
+  refreshPool(tid);
+}
+function refreshPool(tid){
+  const m=TM[tid];
+  const ch=document.getElementById('chips-'+tid);
+  if(ch) ch.innerHTML=renderChips(tid,m);
+  const cnt=document.getElementById('tc-cnt-'+tid);
+  if(cnt) cnt.textContent=tiers[tid].items.length;
+  const lbl=document.querySelector('.ips-item-lbl-'+tid);
+  if(lbl) lbl.textContent='— '+tiers[tid].items.length+' ไอเทม';
+}
+
+function validatePool(){
+  const total=Object.values(tiers).reduce((s,t)=>s+(t.rate||0),0);
+  if(Math.abs(total-100)>.01) return`ผลรวม ${total.toFixed(2)}% — ต้องรวมได้ 100%`;
+  return null;
+}
+function saveSettings(){
+  const e=validatePool();if(e) return notify(e,'err');
+  switchTab('gacha');notify('บันทึกแล้ว! พร้อมเล่น ✓','ok');
+}
+
+/* ── GACHA LOGIC ── */
+function getHP(){return parseInt(document.getElementById('cfg-hard').value)||90}
+function getSP(){return parseInt(document.getElementById('cfg-soft').value)||75}
+function getFE(){return parseInt(document.getElementById('cfg-fe').value)||10}
+function getFM(){return parseInt(document.getElementById('cfg-fm').value)||50}
+
+function pickTier(pity){
+  const hard=getHP(),soft=getSP();
+  let rates={SSR:tiers.SSR.rate||0,SR:tiers.SR.rate||0,R:tiers.R.rate||0,N:tiers.N.rate||0};
+  if(pity>=hard-1) return 'SSR';
+  if(pity>=soft){const b=(pity-soft+1)*.1;rates.SSR=Math.min(rates.SSR*(1+b),100)}
+  const tot=Object.values(rates).reduce((a,b)=>a+b,0);
+  const r=Math.random()*tot;let acc=0;
+  for(const[tid,rt] of Object.entries(rates)){acc+=rt;if(r<acc)return tid}
+  return 'N';
+}
+function pickItem(tid){
+  const items=tiers[tid].items;
+  if(!items.length) return{name:TM[tid].label,icon:TM[tid].icon,tier:tid};
+  return{...items[Math.floor(Math.random()*items.length)],tier:tid};
+}
+
+async function doPull(n,isFree=false){
+  const e=validatePool();if(e) return notify(e,'err');
+  if(isFree&&freeRolls<=0) return notify('ไม่มี Free Roll','err');
+
+  // Extra guard: ensure buttons are actually disabled
+  const b1=document.getElementById('btn-pull1');
+  if(b1&&b1.disabled){notify('ต้องตั้งค่าอัตรารวม 100% ก่อน','err');return}
+
+  await showSpinAnim(n);
+  const results=[];
+  for(let i=0;i<n;i++){
+    const tid=pickTier(pityCounter);
+    const item={...pickItem(tid),tier:tid};
+    totalPulls++;counts[tid]=(counts[tid]||0)+1;
+    if(tid==='SSR') pityCounter=0; else pityCounter++;
+    if(totalPulls%getFE()===0) freeRolls=Math.min(freeRolls+1,getFM());
+    history.push({pullNum:totalPulls,item,isFree});results.push(item);
+  }
+  if(isFree) freeRolls--;
+
+  const best=results.reduce((b,r)=>TM[r.tier].rank>TM[b.tier].rank?r:b,results[0]);
+  if(['SSR','SR','R'].includes(best.tier)){
+    await showReveal(best,results);
+  } else {
+    renderFlip(results);spawnParticles(results);
+  }
+  updateGachaUI();
+}
+function doFreePull(){
+  if(document.getElementById('btn-free')?.disabled){notify('ต้องตั้งค่าอัตรารวม 100% ก่อน','err');return}
+  doPull(1,true);
+}
+
+/* ── SPIN ANIM ── */
+function showSpinAnim(n){
+  return new Promise(res=>{
+    const ov=document.getElementById('spin-overlay');
+    const core=document.getElementById('sp-core');
+    const lbl=document.getElementById('sp-label');
+    const sq=['✨','🌟','💫','⭐','🔮','💜','🌸','👑','💎','🌀'];
+    const msgs=['กำลังสุ่ม...','กำลังค้นหา...','ค้นพบแล้ว!'];
+    let i=0,p=0;
+    const iv=setInterval(()=>{core.textContent=sq[i%sq.length];i++;if(i%8===0){p=(p+1)%msgs.length;lbl.textContent=msgs[p]}},115);
+    ov.classList.add('active');
+    setTimeout(()=>{clearInterval(iv);core.textContent='✨';ov.classList.remove('active');setTimeout(res,320)},n===1?950:1550);
+  });
+}
+
+/* ── REVEAL ── */
+function showReveal(best,all){
+  return new Promise(res=>{
+    const m=TM[best.tier];
+    const ov=document.getElementById('rv-overlay');
+    const flash=document.getElementById('rv-flash');
+    const raysEl=document.getElementById('rv-rays');
+    const announce=document.getElementById('rv-announce');
+    const rtxt=document.getElementById('rv-tier-text');
+    const iname=document.getElementById('rv-item-name');
+    const sub=document.getElementById('rv-sub');
+    raysEl.innerHTML='';
+    for(let i=0;i<m.rayCount;i++){
+      const ray=document.createElement('div');ray.className='rv-ray';
+      const angle=(360/m.rayCount)*i,len=160+Math.random()*130;
+      ray.style.cssText=`--a:${angle}deg;width:${len}px;height:${i%2===0?4:2}px;
+        background:linear-gradient(90deg,${m.color},${m.color2}88,transparent);
+        transform:rotate(${angle}deg);margin-top:-2px;
+        animation:rvRay .6s cubic-bezier(.2,0,.8,1) ${i*.023}s forwards`;
+      raysEl.appendChild(ray);
+    }
+    rtxt.textContent=m.rl;rtxt.style.color=m.color;
+    iname.textContent=best.icon+' '+best.name;
+    sub.textContent=m.rs;sub.style.color=m.color;
+    ov.style.background=m.bg;ov.style.backdropFilter='blur(6px)';
+    ov.style.opacity='0';ov.style.transition='opacity .15s';ov.classList.add('active');
+    if(m.flash){flash.style.background=m.flash;flash.style.transition='opacity .1s';flash.style.opacity='1'}
+    if(m.shakeDur>0){document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake');setTimeout(()=>document.body.classList.remove('shake'),m.shakeDur)}
+    setTimeout(()=>{flash.style.opacity='0';ov.style.opacity='1'},100);
+    setTimeout(()=>{announce.style.animation='rvIn .55s cubic-bezier(.175,.885,.32,1.4) forwards';announce.style.opacity='1';spawnRevealPtcl(m)},280);
+    const dismiss=()=>{
+      announce.style.animation='rvOut .28s ease-in forwards';
+      ov.style.transition='opacity .3s';
+      setTimeout(()=>{ov.style.opacity='0';setTimeout(()=>{
+        ov.classList.remove('active');ov.style.background='';ov.style.backdropFilter='';
+        announce.style.animation='';announce.style.opacity='0';
+        flash.style.opacity='0';
+        renderFlip(all);spawnParticles(all);res();
+      },310)},270);
+    };
+    const timer=setTimeout(dismiss,2300);
+    ov.onclick=()=>{clearTimeout(timer);dismiss();ov.onclick=null};
+  });
+}
+
+function spawnRevealPtcl(m){
+  const cx=innerWidth/2,cy=innerHeight/2;
+  const emojis=['⭐','✨','💫','🌟','👑','💖','💎'];
+  for(let i=0;i<90;i++){
+    const p=document.createElement('div');
+    const isE=Math.random()<.28;
+    const a=Math.random()*Math.PI*2,dist=70+Math.random()*310;
+    const tx=Math.cos(a)*dist,ty=Math.sin(a)*dist-60,dur=.5+Math.random()*.85;
+    const rot=(Math.random()-.5)*720;
+    if(isE){p.className='star-p';p.textContent=emojis[Math.floor(Math.random()*emojis.length)]}
+    else{p.className='particle';const sz=Math.random()*11+3;p.style.width=sz+'px';p.style.height=sz+'px';
+      const col=Math.random()<.5?m.color:m.color2;p.style.background=col;p.style.boxShadow=`0 0 ${sz*2}px ${m.color}`;
+      p.style.borderRadius=Math.random()>.45?'50%':'3px'}
+    p.style.left=cx+'px';p.style.top=cy+'px';
+    p.style.setProperty('--tx',tx+'px');p.style.setProperty('--ty',ty+'px');
+    p.style.setProperty('--dur',dur+'s');p.style.setProperty('--rot',rot+'deg');
+    document.body.appendChild(p);setTimeout(()=>p.remove(),(dur+.15)*1000);
+  }
+}
+function spawnParticles(results){
+  const best=results.find(r=>r.tier==='SSR')||results.find(r=>r.tier==='SR');
+  if(best) spawnRevealPtcl(TM[best.tier]);
+}
+
+/* ── CARD FLIP ── */
+function renderFlip(results){
+  const area=document.getElementById('result-area');
+  area.innerHTML=results.map((item,i)=>`
+    <div class="flip-wrap fw-${item.tier}" id="fw-${i}" onclick="flipCard(${i},'${item.tier}')">
+      <div class="flip-inner" id="fi-${i}">
+        <div class="flip-face">🔮</div>
+        <div class="flip-back">
+          <span class="fb-icon">${item.icon||TM[item.tier].icon}</span>
+          <div class="fb-name">${item.name}</div>
+          <div class="fb-tier" style="color:${TM[item.tier].color}">${TM[item.tier].label}</div>
+        </div>
+      </div>
+    </div>`).join('');
+  const multi=results.length>1;
+  results.forEach((_,i)=>setTimeout(()=>flipCard(i,results[i]?.tier),multi?i*135:0));
+}
+function flipCard(i,tier){
+  const fi=document.getElementById('fi-'+i);
+  if(!fi||fi.classList.contains('flipped')) return;
+  fi.classList.add('flipped');
+  if(tier&&['SSR','SR','R'].includes(tier)){
+    const fw=document.getElementById('fw-'+i);
+    fw.style.transition='transform .15s';fw.style.transform='scale(1.1)';
+    setTimeout(()=>{fw.style.transform='scale(1)';fw.style.transition='transform .3s'},170);
+  }
+}
+
+function resetSession(){
+  if(!confirm('Reset การเล่นทั้งหมด?')) return;
+  history=[];pityCounter=0;totalPulls=0;freeRolls=0;counts={SSR:0,SR:0,R:0,N:0};
+  document.getElementById('result-area').innerHTML='';
+  updateGachaUI();updateStatsUI();notify('Reset แล้ว','ok');
+}
+
+function updateGachaUI(){
+  const hard=getHP(),soft=getSP();
+  document.getElementById('stat-total').textContent=totalPulls;
+  document.getElementById('stat-pity').textContent=pityCounter;
+  document.getElementById('stat-hp').textContent=hard;
+  document.getElementById('stat-free').textContent=freeRolls;
+  document.getElementById('stat-ssr-g').textContent=counts.SSR||0;
+  document.getElementById('free-count-btn').textContent=freeRolls;
+  document.getElementById('soft-at').textContent=soft;
+  document.getElementById('hard-at').textContent=hard;
+  document.getElementById('pity-now').textContent=pityCounter;
+  document.getElementById('pity-fill').style.width=Math.min(pityCounter/hard*100,100)+'%';
+  let hint=`ยังอีก ${hard-pityCounter} pull ถึง Hard Pity`;
+  if(pityCounter>=soft) hint=`⚠️ Soft Pity! โอกาส SSR +${(pityCounter-soft+1)*10}%`;
+  if(pityCounter>=hard-1) hint=`🔥 Hard Pity! Pull ถัดไปได้ SSR การันตี!`;
+  document.getElementById('pity-hint').textContent=hint;
+  // Header
+  document.getElementById('res-pulls').textContent=totalPulls;
+  document.getElementById('res-ssr').textContent=counts.SSR||0;
+  document.getElementById('res-free').textContent=freeRolls;
+}
+
+/* ── STATS ── */
+function updateStatsUI(){
+  const tids=['SSR','SR','R','N'],tot=totalPulls||1;
+  document.getElementById('sum-grid').innerHTML=
+    `<div class="sum-card" style="--sc:var(--p4)"><div class="s-cnt" style="color:var(--p3)">${totalPulls}</div><div class="s-lbl">Total Pulls</div></div>`+
+    tids.map(tid=>{const c=counts[tid]||0;const m=TM[tid];return`
+      <div class="sum-card" style="--sc:${m.color}">
+        <div class="s-cnt" style="color:${m.color}">${c}</div>
+        <div class="s-lbl">${m.icon} ${m.label}</div>
+        <div class="s-pct" style="color:${m.color}">${(c/tot*100).toFixed(1)}%</div>
+      </div>`}).join('');
+
+  const log=document.getElementById('h-log');
+  if(!history.length){log.innerHTML='<p class="text-muted tc">ยังไม่มีประวัติ</p>'}
+  else log.innerHTML=[...history].reverse().slice(0,200).map(h=>{
+    const m=TM[h.item.tier];
+    return`<div class="h-row">
+      <span class="h-num">#${h.pullNum}${h.isFree?' 🎁':''}</span>
+      <span style="font-size:1.05rem">${h.item.icon||m.icon}</span>
+      <span style="background:rgba(0,0,0,.35);border:1px solid ${m.color};color:${m.color};padding:2px 9px;border-radius:999px;font-size:.72rem;font-weight:700;font-family:var(--font-game)">${m.label}</span>
+      <span style="font-size:.81rem">${h.item.name}</span>
+    </div>`;}).join('');
+  drawCmpChart();drawDonut();
+}
+
+const CO=()=>({responsive:true,maintainAspectRatio:false,
+  plugins:{legend:{labels:{color:'#e9d5ff',font:{family:'Noto Sans Thai',size:11}}}},
+  scales:{x:{ticks:{color:'#9d7ec9'},grid:{color:'rgba(192,132,252,.1)'}},
+          y:{ticks:{color:'#9d7ec9'},grid:{color:'rgba(192,132,252,.1)'}}}});
+function drawCmpChart(){
+  const ctx=document.getElementById('cmpChart')?.getContext('2d');if(!ctx)return;
+  if(charts.cmp)charts.cmp.destroy();
+  const tids=['SSR','SR','R','N'],tot=totalPulls||1;
+  charts.cmp=new Chart(ctx,{type:'bar',data:{labels:tids.map(t=>TM[t].label),datasets:[
+    {label:'ตั้งค่า (%)',data:tids.map(t=>tiers[t].rate||0),backgroundColor:'rgba(124,58,237,.5)',borderRadius:6},
+    {label:'จริง (%)',data:tids.map(t=>(counts[t]||0)/tot*100),backgroundColor:tids.map(t=>TM[t].color+'aa'),borderRadius:6}
+  ]},options:CO()});
+}
+function drawDonut(){
+  const ctx=document.getElementById('donutChart')?.getContext('2d');if(!ctx)return;
+  if(charts.donut)charts.donut.destroy();
+  const tids=['SSR','SR','R','N'],data=tids.map(t=>counts[t]||0);
+  if(data.every(v=>v===0)) return;
+  charts.donut=new Chart(ctx,{type:'doughnut',data:{labels:tids.map(t=>TM[t].label),
+    datasets:[{data,backgroundColor:tids.map(t=>TM[t].color),borderColor:'#0d0b1e',borderWidth:3}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#e9d5ff'}}},cutout:'58%'}});
+}
+function exportCSV(){
+  if(!history.length)return notify('ยังไม่มีประวัติ','err');
+  const rows=[['Pull#','Item','Tier','Rate(%)','Free Roll']];
+  history.forEach(h=>rows.push([h.pullNum,h.item.name,h.item.tier,tiers[h.item.tier]?.rate||'-',h.isFree?'Yes':'No']));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['﻿'+rows.map(r=>r.map(v=>`"${v}"`).join(',')).join('\n')],{type:'text/csv;charset=utf-8'}));
+  a.download='gacha-history.csv';a.click();notify('Export CSV ✓','ok');
+}
+function clearHistory(){
+  if(!confirm('ล้างประวัติทั้งหมด?'))return;
+  history=[];pityCounter=0;totalPulls=0;freeRolls=0;counts={SSR:0,SR:0,R:0,N:0};
+  document.getElementById('result-area').innerHTML='';
+  updateGachaUI();updateStatsUI();notify('ล้างแล้ว','ok');
+}
+
+/* ── MONTE CARLO ── */
+function runMC(){
+  const e=validatePool();if(e)return notify(e,'err');
+  const nP=parseInt(document.getElementById('mc-pulls').value);
+  const nI=parseInt(document.getElementById('mc-iter').value);
+  const target=document.getElementById('mc-target').value;
+  const hard=getHP(),soft=getSP();
+  document.getElementById('mc-loading').style.display='block';
+  document.getElementById('mc-result').style.display='none';
+  setTimeout(()=>{
+    const fo=[],tots={SSR:0,SR:0,R:0,N:0};
+    for(let it=0;it<nI;it++){
+      let pity=0,found=-1;
+      for(let p=0;p<nP;p++){
+        const tid=mcPick(pity,hard,soft);tots[tid]++;
+        if(tid===target&&found===-1)found=p+1;
+        if(tid==='SSR')pity=0;else pity++;
+      }
+      if(found!==-1)fo.push(found);
+    }
+    const hits=fo.length,hr=hits/nI*100;
+    const sorted=[...fo].sort((a,b)=>a-b);
+    const avg=hits>0?fo.reduce((a,b)=>a+b,0)/hits:null;
+    const p50=hits>0?sorted[Math.floor(hits*.5)]:null;
+    const p90=hits>0?sorted[Math.floor(hits*.9)]:null;
+    const max=hits>0?sorted[sorted.length-1]:null;
+    const ti=Object.values(tots).reduce((a,b)=>a+b,0);
+    const m=TM[target];
+    document.getElementById('mc-stats').innerHTML=`
+      <div class="mc-row"><span>Iterations</span><strong>${nI.toLocaleString()}</strong></div>
+      <div class="mc-row"><span>Pulls ต่อรอบ</span><strong>${nP}</strong></div>
+      <div class="mc-row"><span>พบ ${m.label}</span><strong style="color:var(--teal)">${hr.toFixed(1)}% (${hits.toLocaleString()} / ${nI.toLocaleString()})</strong></div>
+      ${avg?`<div class="mc-row"><span>Pull เฉลี่ย</span><strong>${avg.toFixed(1)}</strong></div>`:''}
+      ${p50?`<div class="mc-row"><span>Median P50</span><strong>${p50}</strong></div>`:''}
+      ${p90?`<div class="mc-row"><span>P90</span><strong style="color:var(--rose)">${p90} pulls</strong></div>`:''}
+      ${max?`<div class="mc-row"><span>เร็วสุด / ช้าสุด</span><strong>${sorted[0]} / ${max}</strong></div>`:''}
+      <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px">
+        ${Object.entries(tots).map(([t,c])=>`<span style="background:rgba(0,0,0,.35);border:1px solid ${TM[t].color};color:${TM[t].color};padding:3px 10px;border-radius:999px;font-size:.75rem;font-weight:700;font-family:var(--font-game)">${TM[t].label}: ${(c/ti*100).toFixed(2)}%</span>`).join('')}
+      </div>`;
+    if(hits>0){
+      const bc=20,bs=Math.max(1,Math.ceil(max/bc));
+      const hist=Array(bc).fill(0);fo.forEach(v=>{const b=Math.min(Math.floor((v-1)/bs),bc-1);hist[b]++});
+      const c1=document.getElementById('mcDistC').getContext('2d');
+      if(charts.mcD)charts.mcD.destroy();
+      charts.mcD=new Chart(c1,{type:'bar',data:{labels:hist.map((_,i)=>`${i*bs+1}-${(i+1)*bs}`),
+        datasets:[{label:'จำนวนครั้ง',data:hist,backgroundColor:m.color+'aa',borderRadius:5}]},options:CO()});
+      const step=Math.max(1,Math.floor(sorted.length/60));
+      const cdfPts=sorted.filter((_,i)=>i%step===0||i===sorted.length-1).map((v,i)=>({x:v,y:(i*step+1)/hits*100}));
+      const c2=document.getElementById('mcCdfC').getContext('2d');
+      if(charts.mcCdf)charts.mcCdf.destroy();
+      charts.mcCdf=new Chart(c2,{type:'line',data:{datasets:[{label:'CDF (%)',data:cdfPts,
+        borderColor:m.color,backgroundColor:m.color+'22',fill:true,pointRadius:0,tension:.35}]},
+        options:{...CO(),scales:{x:{type:'linear',ticks:{color:'#9d7ec9'},grid:{color:'rgba(192,132,252,.1)'}},
+          y:{max:100,ticks:{color:'#9d7ec9'},grid:{color:'rgba(192,132,252,.1)'}}}}});
+    }
+    document.getElementById('mc-loading').style.display='none';
+    document.getElementById('mc-result').style.display='block';
+    notify('Simulation เสร็จ ✓','ok');
+  },60);
+}
+function mcPick(pity,hard,soft){
+  let rates={SSR:tiers.SSR.rate||0,SR:tiers.SR.rate||0,R:tiers.R.rate||0,N:tiers.N.rate||0};
+  if(pity>=hard-1)return 'SSR';
+  if(pity>=soft){const b=(pity-soft+1)*.1;rates.SSR=Math.min(rates.SSR*(1+b),100)}
+  const tot=Object.values(rates).reduce((a,b)=>a+b,0);
+  const r=Math.random()*tot;let acc=0;
+  for(const[t,rt] of Object.entries(rates)){acc+=rt;if(r<acc)return t}
+  return 'N';
+}
+
+/* ── TABS / NOTIFY ── */
+function switchTab(name){
+  document.querySelectorAll('.page').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(e=>e.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.tab-btn').forEach(b=>{if(b.getAttribute('onclick').includes("'"+name+"'"))b.classList.add('active')});
+  if(name==='stats')updateStatsUI();
+  if(name==='gacha')updateGachaUI();
+}
+let _nt;
+function notify(msg,type){
+  const el=document.getElementById('notif');el.textContent=msg;el.className='show '+(type||'ok');
+  clearTimeout(_nt);_nt=setTimeout(()=>el.classList.remove('show'),2800);
+}
+
+/* ── INIT ── */
+loadDefaults();
+updateTotalBar();
+updateGachaUI();
+</script>
+</body>
+</html>
